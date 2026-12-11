@@ -11,6 +11,8 @@ import { HistoryStore } from '../lib/intelligence/history.mjs';
 import { generateBriefing } from '../lib/llm/briefing.mjs';
 import { eventLevel } from '../lib/alerts/levels.mjs';
 
+const FIXTURE_NOW = Math.floor(Date.now() / 1000) * 1000;
+
 // Synthetic test fixture with clean original fields
 const FIXTURE_HAON_RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -22,28 +24,28 @@ const FIXTURE_HAON_RSS = `<?xml version="1.0" encoding="UTF-8"?>
       <title><![CDATA[Új munkahelyeket teremtő beruházás indul Debrecen déli ipari parkjában]]></title>
       <link><![CDATA[https://www.haon.hu/gazdasag/2026/10/debrecen-ipari-park-beruhazas]]></link>
       <description><![CDATA[<p>Jelentős ipari fejlesztésről döntött a debreceni közgyűlés, több száz új munkahely létesül.</p>]]></description>
-      <pubDate>Thu, 22 Oct 2026 10:00:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 3 * 3600_000).toUTCString()}</pubDate>
       <guid>https://www.haon.hu/gazdasag/2026/10/debrecen-ipari-park-beruhazas</guid>
     </item>
     <item>
       <title><![CDATA[Korszerűsítik a hajdúszoboszlói gyógyfürdő medencéit a téli szezon előtt]]></title>
       <link><![CDATA[https://www.haon.hu/helyi-kozelet/2026/10/hajduszoboszlo-gyogyfurdo-fejlesztes]]></link>
       <description><![CDATA[Felújítási munkálatok kezdődtek Hajdúszoboszlón a látogatói élmény növelése érdekében.]]></description>
-      <pubDate>Thu, 22 Oct 2026 09:30:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 3.5 * 3600_000).toUTCString()}</pubDate>
       <guid>https://www.haon.hu/helyi-kozelet/2026/10/hajduszoboszlo-gyogyfurdo-fejlesztes</guid>
     </item>
     <item>
       <title><![CDATA[Őszi erdősítési program indult a vármegyei erdők megóvására]]></title>
       <link><![CDATA[https://www.haon.hu/helyi-kozelet/2026/10/hajdu-bihar-erdosites-termeszetvedelem]]></link>
       <description><![CDATA[Hajdú-Bihar vármegye több területén őshonos fafajokat ültetnek a szakemberek.]]></description>
-      <pubDate>Thu, 22 Oct 2026 08:45:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 4.25 * 3600_000).toUTCString()}</pubDate>
       <guid>https://www.haon.hu/helyi-kozelet/2026/10/hajdu-bihar-erdosites-termeszetvedelem</guid>
     </item>
     <item>
       <title><![CDATA[Katasztrófa Romániában: árvíz pusztított a határ menti térségben]]></title>
       <link><![CDATA[https://www.haon.hu/orszag-vilag/2026/10/arviz-romania-hatar]]></link>
       <description><![CDATA[Hatalmas esőzések miatt lépett ki medréből a folyó a szomszédos országban.]]></description>
-      <pubDate>Thu, 22 Oct 2026 07:15:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 5.75 * 3600_000).toUTCString()}</pubDate>
       <guid>https://www.haon.hu/orszag-vilag/2026/10/arviz-romania-hatar</guid>
     </item>
   </channel>
@@ -213,15 +215,15 @@ test('Requirement 4: storage-layer deduplication across sweeps in HistoryStore',
     title: 'Új ipari park épül Debrecen déli részén',
     summary: 'Jelentős gazdasági fejlesztés.',
     source: { name: 'HAON', url: 'https://www.haon.hu/gazdasag/2026/10/debrecen-ipari-park-beruhazas', status: 'ok' },
-    publishedAt: '2026-10-22T10:00:00.000Z',
+    publishedAt: new Date(FIXTURE_NOW - 3600_000).toISOString(),
     observedAt: null,
-    collectedAt: '2026-10-22T10:05:00.000Z',
+    collectedAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString(),
     location: { lat: 47.5316, lon: 21.6273, method: 'headline-keyword', label: 'Debrecen', precision: 'approximate' },
     severity: 'unknown',
     quality: { level: 'complete', checks: { sourceUrl: true, providerTime: true, location: true, sourceStatus: true }, explanationCodes: [] },
     relatedSources: [],
-    firstSeenAt: '2026-10-22T10:05:00.000Z',
-    lastSeenAt: '2026-10-22T10:05:00.000Z'
+    firstSeenAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString(),
+    lastSeenAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString()
   };
 
   // Sweep 1: ingest event
@@ -229,13 +231,13 @@ test('Requirement 4: storage-layer deduplication across sweeps in HistoryStore',
   const query1 = history.query();
   assert.equal(query1.total, 1);
   assert.equal(query1.items[0].id, testEvent.id);
-  assert.equal(query1.items[0].firstSeenAt, '2026-10-22T10:05:00.000Z');
+  assert.equal(query1.items[0].firstSeenAt, new Date(FIXTURE_NOW - 55 * 60_000).toISOString());
 
   // Sweep 2: ingest the exact same article with updated lastSeenAt / collectedAt
   const sweep2Event = {
     ...testEvent,
-    collectedAt: '2026-10-22T10:35:00.000Z',
-    lastSeenAt: '2026-10-22T10:35:00.000Z'
+    collectedAt: new Date(FIXTURE_NOW - 25 * 60_000).toISOString(),
+    lastSeenAt: new Date(FIXTURE_NOW - 25 * 60_000).toISOString()
   };
   history.add([sweep2Event]);
 
@@ -247,8 +249,8 @@ test('Requirement 4: storage-layer deduplication across sweeps in HistoryStore',
   assert.equal(query2.total, 1, 'Exactly one event record remains on disk across sweeps');
   assert.equal(query2.items.length, 1);
   assert.equal(query2.items[0].id, testEvent.id);
-  assert.equal(query2.items[0].firstSeenAt, '2026-10-22T10:05:00.000Z', 'firstSeenAt is preserved');
-  assert.equal(query2.items[0].lastSeenAt, '2026-10-22T10:35:00.000Z', 'lastSeenAt is updated');
+  assert.equal(query2.items[0].firstSeenAt, new Date(FIXTURE_NOW - 55 * 60_000).toISOString(), 'firstSeenAt is preserved');
+  assert.equal(query2.items[0].lastSeenAt, new Date(FIXTURE_NOW - 25 * 60_000).toISOString(), 'lastSeenAt is updated');
 });
 
 // ─── 4. Routine news does not trigger FLASH alerts ───

@@ -11,6 +11,9 @@ import { EntityStore, resolveEventCountries } from '../lib/intelligence/entities
 import { generateBriefing } from '../lib/llm/briefing.mjs';
 import { eventLevel } from '../lib/alerts/levels.mjs';
 
+const FIXTURE_NOW = Math.floor(Date.now() / 1000) * 1000;
+const RSS_TEST_NOW = FIXTURE_NOW - 3600_000;
+
 const FIXTURE_TELEX_RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
@@ -20,19 +23,19 @@ const FIXTURE_TELEX_RSS = `<?xml version="1.0" encoding="UTF-8"?>
       <title>Debrecen új kulturális központot kap a belvárosban</title>
       <link>https://telex.hu/belfold/2026/10/22/debrecen-uj-kulturalis-kozpont</link>
       <description>Jelentős városfejlesztési beruházás indul a cívisvárosban.</description>
-      <pubDate>Thu, 22 Oct 2026 14:00:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 4 * 3600_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Új adózási szabályokat jelentett be a kormány</title>
       <link>https://telex.hu/gazdasag/2026/10/22/uj-adozasi-szabalyok</link>
       <description>Átfogó adminisztrációs könnyítéseket léptetnek életbe a kisvállalkozások számára.</description>
-      <pubDate>Thu, 22 Oct 2026 13:00:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 5 * 3600_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Választási felkészülés zajlik Franciaországban</title>
       <link>https://telex.hu/kulfold/2026/10/22/valasztasi-felkeszules-franciaorszag</link>
       <description>Politikai elemzés a párizsi fejleményekről.</description>
-      <pubDate>Thu, 22 Oct 2026 12:00:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 6 * 3600_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -46,13 +49,13 @@ const FIXTURE_PORTFOLIO_RSS = `<?xml version="1.0" encoding="UTF-8"?>
       <title><![CDATA[Megugrott az állampapírok iránti kereslet a hazai piacon]]></title>
       <link>https://www.portfolio.hu/gazdasag/20261022/megugrott-az-allampapirok-iranti-kereslet-871650</link>
       <description><![CDATA[<p>A lakossági megtakarítások dinamikusan növekedtek az elmúlt negyedévben.</p>]]></description>
-      <pubDate>Thu, 22 Oct 2026 14:30:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 3.5 * 3600_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title><![CDATA[Szabotázsakció gyanúja miatt nyomoznak Lengyelországban]]></title>
       <link>https://www.portfolio.hu/global/20261022/szabotazsakcio-gyanuja-lengyelorszagban-871651</link>
       <description><![CDATA[<p>A varsói hatóságok vizsgálják a dróngyár elleni kísérlet hátterét.</p>]]></description>
-      <pubDate>Thu, 22 Oct 2026 13:45:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 4.25 * 3600_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -66,13 +69,13 @@ const FIXTURE_AGRAR_RSS = `<?xml version="1.0" encoding="UTF-8"?>
       <title><![CDATA[Jégkár pusztított Hajdúszoboszló környékén a délutáni viharban]]></title>
       <link>https://www.agrarszektor.hu/noveny/20261022/jegkar-hajduszoboszlo-kornyeken-65230</link>
       <description><![CDATA[<p>Jelentős terméskieséstől tartanak a helyi gazdák a heves jégeső után.</p>]]></description>
-      <pubDate>Thu, 22 Oct 2026 15:00:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 3 * 3600_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title><![CDATA[Emelkednek a műtrágyaárak az őszi vetési szezon kezdetén]]></title>
       <link>https://www.agrarszektor.hu/gazdasag/20261022/emelkednek-a-mutragyaarak-65231</link>
       <description><![CDATA[<p>A világpiaci gázárak közvetlen hatással vannak az agrár inputanyagok költségeire.</p>]]></description>
-      <pubDate>Thu, 22 Oct 2026 14:15:00 +0200</pubDate>
+      <pubDate>${new Date(RSS_TEST_NOW - 3.75 * 3600_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -151,8 +154,8 @@ test('Telex, Portfolio, Agrárszektor: feed parsing, geotagging and foreign isol
   assert.equal(agrarMutragya.lat, undefined);
 
   // 4. Synthesize into intelligence events
-  const rawData = { crucix: { timestamp: '2026-10-22T16:00:00.000Z' }, sources: {} };
-  const V2 = await synthesize(rawData, { news, now: Date.parse('2026-10-22T16:00:00.000Z') });
+  const rawData = { crucix: { timestamp: new Date(RSS_TEST_NOW).toISOString() }, sources: {} };
+  const V2 = await synthesize(rawData, { news, now: RSS_TEST_NOW });
 
   // Verify entity country resolution: foreign vs domestic
   const foreignPoland = V2.events.find(e => e.title.includes('Lengyelországban'));
@@ -215,7 +218,7 @@ test('Telex feed health tracking: 5 distinct states and cache preservation', asy
   assert.equal(errRes.errorType, 'http');
   assert.equal(errRes.items.length, 3);
   assert.equal(errRes.items[0].stale, true, 'Cached items marked stale');
-  assert.equal(errRes.items[0].date, 'Thu, 22 Oct 2026 14:00:00 +0200', 'Original date is preserved, no new date');
+  assert.equal(errRes.items[0].date, new Date(RSS_TEST_NOW - 4 * 3600_000).toUTCString(), 'Original date is preserved, no new date');
 
   // State 4: Malformed XML
   const xmlServer = await startMockServer((_req, res) => {
@@ -257,8 +260,8 @@ test('Multi-source coexistence: HAON, Dehir, Telex, Portfolio, Agrárszektor pre
     [`${commonServer.url}/agrar`, 'Agrárszektor']
   ]);
 
-  const rawData = { crucix: { timestamp: '2026-10-22T17:00:00.000Z' }, sources: {} };
-  const V2 = await synthesize(rawData, { news });
+  const rawData = { crucix: { timestamp: new Date(FIXTURE_NOW).toISOString() }, sources: {} };
+  const V2 = await synthesize(rawData, { news, now: FIXTURE_NOW });
 
   // Each source preserves its distinct URLs and hostnames
   const telexEv = V2.events.find(e => e.source.name === 'Telex');
@@ -280,7 +283,7 @@ test('End-to-end data path: persistent deduplication in HistoryStore and Hungari
   const dir = mkdtempSync(join(tmpdir(), 'crucix-national-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
-  const now = Date.parse('2026-10-22T17:00:00.000Z');
+  const now = FIXTURE_NOW;
   const history = new HistoryStore(dir);
   const store = new EntityStore(dir, { now: () => now });
   store.load();
@@ -292,11 +295,11 @@ test('End-to-end data path: persistent deduplication in HistoryStore and Hungari
     summary: 'A pénzügyi stabilitást célozzák az intézkedések.',
     source: { name: 'Telex', url: 'https://telex.hu/gazdasag/2026/10/22/uj-koltsegvetes' },
     sourceRegion: 'Hungary',
-    publishedAt: '2026-10-22T16:00:00.000Z',
-    collectedAt: '2026-10-22T16:05:00.000Z',
+    publishedAt: new Date(FIXTURE_NOW - 3600_000).toISOString(),
+    collectedAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString(),
     severity: 'unknown',
-    firstSeenAt: '2026-10-22T16:05:00.000Z',
-    lastSeenAt: '2026-10-22T16:05:00.000Z',
+    firstSeenAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString(),
+    lastSeenAt: new Date(FIXTURE_NOW - 55 * 60_000).toISOString(),
     location: { method: 'unknown' }
   };
 
@@ -305,14 +308,18 @@ test('End-to-end data path: persistent deduplication in HistoryStore and Hungari
   assert.equal(history.query().total, 1);
 
   // Sweep 2: add same article with updated lastSeenAt
-  history.add([{ ...telexEcon, lastSeenAt: '2026-10-22T16:35:00.000Z', collectedAt: '2026-10-22T16:35:00.000Z' }]);
+  history.add([{
+    ...telexEcon,
+    lastSeenAt: new Date(FIXTURE_NOW - 25 * 60_000).toISOString(),
+    collectedAt: new Date(FIXTURE_NOW - 25 * 60_000).toISOString()
+  }]);
 
   // Reload history from disk and verify deduplication
   const reloaded = new HistoryStore(dir);
   const q2 = reloaded.query();
   assert.equal(q2.total, 1, 'Exactly 1 record on disk across sweeps');
-  assert.equal(q2.items[0].firstSeenAt, '2026-10-22T16:05:00.000Z');
-  assert.equal(q2.items[0].lastSeenAt, '2026-10-22T16:35:00.000Z');
+  assert.equal(q2.items[0].firstSeenAt, new Date(FIXTURE_NOW - 55 * 60_000).toISOString());
+  assert.equal(q2.items[0].lastSeenAt, new Date(FIXTURE_NOW - 25 * 60_000).toISOString());
 
   // Ingest into EntityStore and verify briefing inclusion
   store.ingest([telexEcon]);

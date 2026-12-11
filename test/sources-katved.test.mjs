@@ -11,6 +11,8 @@ import { EntityStore, resolveEventCountries } from '../lib/intelligence/entities
 import { generateBriefing } from '../lib/llm/briefing.mjs';
 import { eventLevel } from '../lib/alerts/levels.mjs';
 
+const FIXTURE_NOW = Math.floor(Date.now() / 1000) * 1000;
+
 const FIXTURE_KATVED_VESZ_POPULATED = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
@@ -20,13 +22,13 @@ const FIXTURE_KATVED_VESZ_POPULATED = `<?xml version="1.0" encoding="UTF-8"?>
       <title>Kigyulladt egy melléképület Kótajon</title>
       <link>https://www.katasztrofavedelem.hu/modules/vesz/esemeny/93061</link>
       <description>Tűz keletkezett egy filagóriában Kótajon, a Vasvári Pál utcában. A tűzoltók propánbutángáz-palackot hoztak ki.</description>
-      <pubDate>Thu, 22 Oct 2026 20:38:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 8520_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Viharos szél és fakidőlések miatt riasztották a debreceni tűzoltókat</title>
       <link>https://www.katasztrofavedelem.hu/modules/vesz/esemeny/93062</link>
       <description>Több útszakaszon kidőlt fák akadályozzák a forgalmat Debrecen belterületén.</description>
-      <pubDate>Thu, 22 Oct 2026 19:15:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 13500_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -49,13 +51,13 @@ const FIXTURE_KATVED_HIREK = `<?xml version="1.0" encoding="UTF-8"?>
       <title>Megemlékezés 1956 eseményeiről és szakmai elismerések átadása</title>
       <link>https://www.katasztrofavedelem.hu/29/hirek/299849/megemlekezes-1956</link>
       <description>Ünnepi állománygyűlést tartott a BM Országos Katasztrófavédelmi Főigazgatóság.</description>
-      <pubDate>Thu, 22 Oct 2026 15:48:22 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 25898_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Gázszivárgás miatt riasztották a tűzoltókat Hajdúböszörményben</title>
       <link>https://www.katasztrofavedelem.hu/29/hirek/299850/gazszivargas-hajduboszormeny</link>
       <description>A katasztrófavédelem szakemberei biztonsági zónát jelöltek ki a beavatkozás idejére.</description>
-      <pubDate>Thu, 22 Oct 2026 14:00:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 32400_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -124,8 +126,8 @@ test('Katasztrófavédelem: Vész and Hírek parsing, geotagging and no-FLASH fo
   assert.equal(boszormenyNews.lat, 47.6725);
 
   // 5. Synthesize into intelligence events
-  const rawData = { crucix: { timestamp: '2026-10-22T21:00:00.000Z' }, sources: {} };
-  const V2 = await synthesize(rawData, { news, now: Date.parse('2026-10-22T21:00:00.000Z') });
+  const rawData = { crucix: { timestamp: new Date(FIXTURE_NOW).toISOString() }, sources: {} };
+  const V2 = await synthesize(rawData, { news, now: FIXTURE_NOW });
 
   const routineEvt = V2.events.find(e => e.title.includes('Megemlékezés'));
   assert.ok(routineEvt);
@@ -182,7 +184,7 @@ test('Katasztrófavédelem Vész: 5 distinct states and healthy empty feed handl
   assert.equal(errRes.errorType, 'http');
   assert.equal(errRes.items.length, 2);
   assert.equal(errRes.items[0].stale, true, 'Cached items marked stale');
-  assert.equal(errRes.items[0].date, 'Thu, 22 Oct 2026 20:38:00 +0200', 'Original date is preserved');
+  assert.equal(errRes.items[0].date, new Date(FIXTURE_NOW - 8520_000).toUTCString(), 'Original date is preserved');
 
   // State 4: Malformed XML
   const xmlServer = await startMockServer((_req, res) => {
@@ -275,8 +277,8 @@ test('Multi-source coexistence: all 7 Hungarian feeds coexist without ID or feed
   const sources = new Set(news.map(n => n.source));
   assert.equal(sources.size, 7, 'All 7 distinct source names preserved');
 
-  const rawData = { crucix: { timestamp: '2026-10-22T21:00:00.000Z' }, sources: {} };
-  const V2 = await synthesize(rawData, { news, now: Date.parse('2026-10-22T21:00:00.000Z') });
+  const rawData = { crucix: { timestamp: new Date(FIXTURE_NOW).toISOString() }, sources: {} };
+  const V2 = await synthesize(rawData, { news, now: FIXTURE_NOW });
   assert.equal(V2.events.length, 7);
 
   const eventIds = new Set(V2.events.map(e => e.id));
@@ -289,7 +291,7 @@ test('HistoryStore deduplicates Katasztrófavédelem items across consecutive sw
   const tmpDir = mkdtempSync(join(tmpdir(), 'crucix-katved-history-'));
   t.after(() => rmSync(tmpDir, { recursive: true, force: true }));
 
-  const now = Date.parse('2026-10-22T21:00:00.000Z');
+  const now = FIXTURE_NOW;
   const history = new HistoryStore(tmpDir, { now: () => now });
   const event1 = {
     id: `event-${'8'.repeat(32)}`,
@@ -298,8 +300,8 @@ test('HistoryStore deduplicates Katasztrófavédelem items across consecutive sw
     summary: 'Riasztás történt.',
     source: { name: 'Katasztrófavédelem Vész', url: 'https://katved.hu/vesz/1', hostname: 'katved.hu', status: 'ok' },
     observedAt: null,
-    publishedAt: '2026-10-22T19:00:00.000Z',
-    collectedAt: '2026-10-22T20:00:00.000Z',
+    publishedAt: new Date(FIXTURE_NOW - 2 * 3600_000).toISOString(),
+    collectedAt: new Date(FIXTURE_NOW - 3600_000).toISOString(),
     location: { lat: 47.53, lon: 21.62, method: 'provider', label: 'Debrecen', precision: 'city' },
     severity: 'monitor',
     quality: { level: 'partial', checks: { sourceUrl: true, providerTime: true, location: true, sourceStatus: true }, explanationCodes: [] },
@@ -322,7 +324,7 @@ test('Briefing includes Katasztrófavédelem events in Hungarian scope', async (
   t.after(() => rmSync(tmpDir, { recursive: true, force: true }));
 
   const store = new EntityStore({ dataDir: tmpDir });
-  const now = Date.parse('2026-10-22T21:00:00.000Z');
+  const now = FIXTURE_NOW;
 
   const katvedEmergency = {
     id: `event-${'7'.repeat(32)}`,
@@ -332,7 +334,7 @@ test('Briefing includes Katasztrófavédelem events in Hungarian scope', async (
     source: { name: 'Katasztrófavédelem Vész', url: 'https://www.katasztrofavedelem.hu/10466/RSS_VESZ' },
     sourceRegion: 'Hungary',
     location: { method: 'headline-keyword', region: 'Debrecen', coordinates: [47.5316, 21.6273] },
-    publishedAt: '2026-10-22T20:45:00.000Z',
+    publishedAt: new Date(FIXTURE_NOW - 900_000).toISOString(),
     severity: 'high'
   };
 
@@ -375,7 +377,7 @@ test('Katasztrófavédelem: complete end-to-end dataflow, persistence recovery, 
   });
   t.after(() => server.server.close());
 
-  const now = Date.parse('2026-10-22T21:00:00.000Z');
+  const now = FIXTURE_NOW;
 
   // 1. RSS fetch -> normalization -> canonical intelligence events
   const news = await fetchAllNews([

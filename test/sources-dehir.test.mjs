@@ -4,6 +4,8 @@ import http from 'node:http';
 import { fetchAllNews, synthesize } from '../dashboard/inject.mjs';
 import { buildEvents } from '../lib/intelligence/events.mjs';
 
+const FIXTURE_NOW = Math.floor(Date.now() / 1000) * 1000;
+
 const FIXTURE_DEHIR_RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
@@ -14,19 +16,19 @@ const FIXTURE_DEHIR_RSS = `<?xml version="1.0" encoding="UTF-8"?>
       <title>Vígh Tamás: Debrecen kerékpározása fontos téma</title>
       <description>A kerékpáros közlekedés tipikusan olyan terület, ahol a szakmai szempontoknak kell elsőbbséget élvezniük.</description>
       <link>https://dehir.hu/debrecen/vigh-tamas-debrecen-kerekparozas/2026/10/22/</link>
-      <pubDate>Thu, 22 Oct 2026 18:00:20 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 10780_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Felújítják a hajdúszoboszlói strandfürdő sétányát</title>
       <description>Korszerűsítési munkálatok kezdődnek a fürdővárosban a jövő évi turisztikai szezonra készülve.</description>
       <link>https://dehir.hu/hajdu-bihar/felujitjak-a-hajduszoboszloi-setanyt/2026/10/22/</link>
-      <pubDate>Thu, 22 Oct 2026 16:30:10 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 16190_000).toUTCString()}</pubDate>
     </item>
     <item>
       <title>Korszerű eszközökkel bővült a vármegyei mentőszolgálat gépparkja</title>
       <description>Új életmentő felszereléseket adtak át a regionális állomások képviselőinek.</description>
       <link>https://dehir.hu/regio/uj-eszkozok-a-mentoknek/2026/10/22/</link>
-      <pubDate>Thu, 22 Oct 2026 15:00:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 21600_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -40,7 +42,7 @@ const FIXTURE_HAON_PARALLEL = `<?xml version="1.0" encoding="UTF-8"?>
       <title>Vígh Tamás: Debrecen kerékpározása fontos téma</title>
       <description>A képviselő a szakmai párbeszéd fontosságát hangsúlyozta a debreceni fejlesztések kapcsán.</description>
       <link>https://www.haon.hu/helyi-kozelet/2026/10/vigh-tamas-debrecen-kerekparozas</link>
-      <pubDate>Thu, 22 Oct 2026 18:15:00 +0200</pubDate>
+      <pubDate>${new Date(FIXTURE_NOW - 9900_000).toUTCString()}</pubDate>
     </item>
   </channel>
 </rss>`;
@@ -113,8 +115,8 @@ test('Multi-source coexistence: HAON and Dehir reports preserve distinct IDs and
   ]);
   assert.equal(allNews.length, 4);
 
-  const rawData = { crucix: { timestamp: '2026-10-22T19:00:00.000Z' }, sources: {} };
-  const V2 = await synthesize(rawData, { news: allNews, now: Date.parse('2026-10-22T19:00:00.000Z') });
+  const rawData = { crucix: { timestamp: new Date(FIXTURE_NOW).toISOString() }, sources: {} };
+  const V2 = await synthesize(rawData, { news: allNews, now: FIXTURE_NOW });
 
   // Both articles exist in events with distinct IDs (URL-based hash)
   const dehirEvent = V2.events.find(e => e.source.name === 'Dehir' && e.title.includes('Vígh Tamás'));
